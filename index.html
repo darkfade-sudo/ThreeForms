@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Three Forms</title>
+<meta name="claude:search" content="An interactive 3D showcase with three procedural models: a twisting knot, a faceted crystal and an orbiting sphere with rings. Visitors pick a model and drag to rotate it. Looks like a minimal product viewer or 3D portfolio page.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Sans:wght@400;500&display=swap">
+<style>
+:root{--bg:#e9e7f0;--ink:#1d1b2e;--muted:#5b5873;--line:#c9c5da;--accent:#3b3bd6;--panel:#f5f4fa;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16152a;--ink:#ecebf7;--muted:#a09cc0;--line:#34315a;--accent:#8f8fff;--panel:#1f1d3a}}
+:root[data-theme="dark"]{--bg:#16152a;--ink:#ecebf7;--muted:#a09cc0;--line:#34315a;--accent:#8f8fff;--panel:#1f1d3a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Instrument Sans",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 40px;display:grid;gap:24px;grid-template-columns:1fr}
+h1{font:700 clamp(2rem,7vw,3.6rem)/1.02 "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 10px;letter-spacing:-.02em}
+.lead{color:var(--muted);margin:0;max-width:44ch}
+#stage{position:relative;aspect-ratio:1/1;max-height:62vh;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:20px;touch-action:none;cursor:grab;overflow:hidden}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block;width:100%;height:100%}
+#hint{position:absolute;left:14px;bottom:12px;font-size:.85rem;color:var(--muted);pointer-events:none}
+#err{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted)}
+.picker{display:grid;gap:10px}
+.picker button{font:inherit;text-align:left;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;transition:background .2s,border-color .2s}
+.picker button strong{display:block;font:700 1.15rem "Bricolage Grotesque",system-ui,sans-serif}
+.picker button span{color:var(--muted);font-size:.92rem}
+.picker button[aria-pressed="true"]{border-color:var(--accent);background:var(--panel);box-shadow:inset 4px 0 0 var(--accent)}
+.picker button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (min-width:820px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;padding-top:56px}#stage{max-height:none}.intro{grid-column:1}.picker{grid-column:1}#stage{grid-column:2;grid-row:1/3}}
+</style>
+</head>
+<body>
+<main>
+  <div class="intro">
+    <h1>Three forms, one stage</h1>
+    <p class="lead">Pick a model, then drag to turn it. Each one is built live in your browser.</p>
+  </div>
+  <div id="stage" aria-label="3D model viewer">
+    <div id="hint">Drag to rotate</div>
+    <div id="err">Your browser couldn't start 3D graphics, so the models can't be shown.</div>
+  </div>
+  <div class="picker" id="picker"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var stage=document.getElementById('stage'),picker=document.getElementById('picker');
+var info=[
+ {n:'Knot',d:'A torus knot that loops through itself three times.'},
+ {n:'Crystal',d:'A faceted solid with flat, sharp planes.'},
+ {n:'Orbit',d:'A sphere circled by two tilted rings.'}
+];
+var renderer,scene,camera,groups=[],active=0,rx=.3,ry=0,tx=.3,ty=0,drag=false,lx=0,ly=0;
+var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+try{
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+}catch(e){document.getElementById('err').style.display='grid';renderer=null}
+if(renderer){
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ stage.insertBefore(renderer.domElement,stage.firstChild);
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(40,1,.1,100);camera.position.z=7;
+ scene.add(new THREE.AmbientLight(0xffffff,.55));
+ var k=new THREE.DirectionalLight(0xffffff,.9);k.position.set(4,5,6);scene.add(k);
+ var r=new THREE.PointLight(0x7a7aff,.8);r.position.set(-5,-3,3);scene.add(r);
+ function mat(c,flat){return new THREE.MeshStandardMaterial({color:c,roughness:.35,metalness:.25,flatShading:!!flat})}
+ var g0=new THREE.Group();g0.add(new THREE.Mesh(new THREE.TorusKnotGeometry(1.3,.42,160,24,2,3),mat(0x4a4ae0)));
+ var g1=new THREE.Group();g1.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.9,1),mat(0x2fb8a6,true)));
+ var g2=new THREE.Group();
+ g2.add(new THREE.Mesh(new THREE.SphereGeometry(1.1,48,32),mat(0xe0663a)));
+ var a=new THREE.Mesh(new THREE.TorusGeometry(2,.07,16,96),mat(0x8888a8));a.rotation.x=1.2;g2.add(a);
+ var b=new THREE.Mesh(new THREE.TorusGeometry(2.5,.07,16,96),mat(0x8888a8));b.rotation.y=1.1;b.rotation.x=.4;g2.add(b);
+ groups=[g0,g1,g2];
+ groups.forEach(function(g,i){g.scale.setScalar(i===0?1:0);g.visible=i===0;scene.add(g)});
+ function size(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+ window.addEventListener('resize',size);size();
+ stage.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;stage.setPointerCapture(e.pointerId)});
+ stage.addEventListener('pointermove',function(e){if(!drag)return;ty+=(e.clientX-lx)*.01;tx+=(e.clientY-ly)*.01;lx=e.clientX;ly=e.clientY});
+ stage.addEventListener('pointerup',function(){drag=false});
+ stage.addEventListener('pointercancel',function(){drag=false});
+ (function loop(){
+  requestAnimationFrame(loop);
+  if(!drag&&!reduce)ty+=.004;
+  rx+=(tx-rx)*.12;ry+=(ty-ry)*.12;
+  groups.forEach(function(g,i){
+   var t=i===active?1:0,s=g.scale.x+(t-g.scale.x)*.14;
+   g.scale.setScalar(s<.005&&t===0?0:s);g.visible=s>.005||t===1;
+   g.rotation.x=rx;g.rotation.y=ry;
+  });
+  renderer.render(scene,camera);
+ })();
+}
+info.forEach(function(m,i){
+ var btn=document.createElement('button');
+ btn.type='button';btn.setAttribute('aria-pressed',i===0);
+ btn.innerHTML='<strong>'+m.n+'</strong><span>'+m.d+'</span>';
+ btn.addEventListener('click',function(){
+  active=i;
+  Array.prototype.forEach.call(picker.children,function(c,j){c.setAttribute('aria-pressed',j===i)});
+ });
+ picker.appendChild(btn);
+});
+})();
+</script>
+</body>
+</html>
